@@ -1,0 +1,33 @@
+//@version=6
+strategy("NQ weak breakout long | annual 15s", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1)
+bool waitForConfirmation = input.bool(false, "Wait for next 15-second close")
+if timeframe.in_seconds() != 15
+    runtime.error("Use 15-second bars.")
+float level = math.max(high[1], high[2], high[3])
+float r1 = high[1]-low[1]
+float r2 = high[2]-low[2]
+float r3 = high[3]-low[3]
+float normal = math.max(syminfo.mintick, r1+r2+r3-math.max(r1,r2,r3)-math.min(r1,r2,r3))
+bool weakBreak = time-time[3] == 45000 and close >= level+syminfo.mintick and close <= level+4 and 4*(close-open) <= normal
+int nyMinute = hour(time_close, "America/New_York")*60 + minute(time_close, "America/New_York")
+bool sessionOK = nyMinute >= 570 and nyMinute < 1016
+var int nextSignal = 0
+var int armed = na
+var float reference = na
+int send = na
+if strategy.position_size > 0 and time_close >= strategy.opentrades.entry_time(0)+180000
+    strategy.close("Long", comment="TIME", immediately=true)
+if not na(armed) and time_close >= armed+15000
+    if time_close == armed+15000 and close >= reference+2*syminfo.mintick
+        send := armed
+    armed := na
+if sessionOK and weakBreak and time_close >= nextSignal
+    nextSignal := time_close+210000
+    if waitForConfirmation
+        armed := time_close
+        reference := close
+    else
+        send := time_close
+if not na(send)
+    strategy.entry("Long", strategy.long, comment=str.tostring(send))
+    strategy.exit("Bracket", "Long", profit=30, loss=30, comment_profit="TP", comment_loss="SL")

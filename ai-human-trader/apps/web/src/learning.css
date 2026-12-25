@@ -1,0 +1,117 @@
+.brain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.brain .analysis-state div span { font-size: 13px; }
+.entry-policy, .entry-policy-models, .entry-policy-row { display: flex; gap: 5px 15px; align-items: center; flex-wrap: wrap; }
+.entry-policy { padding: 10px 14px; margin-block-end: 14px; font-size: 12px; color: #c4d2e9; }
+.entry-policy h2, .entry-policy strong { color: #e9eff9; }
+.entry-policy-models, .entry-policy-row { flex-basis: 100%; overflow-wrap: anywhere; }
+.entry-policy-models span:last-child { color: var(--muted); }
+.entry-policy .brain-state.unavailable { color: #ffd491; background: #322719; }
+.brain .panel-heading {
+  flex-wrap: wrap;
+  padding-block: 12px;
+  gap: 4px 14px;
+}
+.brain .panel-heading span { font-size: 12px; }
+.brain-metrics, .brain-rule dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.brain-metrics > div { padding: 13px 15px; border-inline-end: 1px solid var(--line); }
+.brain-metrics > div:last-child { border-inline-end: 0; }
+.brain dt, .brain small { display: block; font-size: 12px; color: var(--muted); }
+.brain dd { margin-block: 4px; font: 600 21px var(--mono); overflow-wrap: anywhere; }
+.brain-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+  padding: 13px 15px;
+  background: #151f30;
+  color: #cadbff;
+}
+.brain-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
+  align-items: center;
+  gap: 10px 18px;
+  padding: 15px;
+  border-block-start: 1px solid var(--line);
+}
+.brain-rule h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; font-weight: 600; }
+.brain-state { font-size: 11px; padding: 2px 7px; border-radius: 4px; color: #bdd2fc; background: #21314c; }
+.brain-state.active { color: var(--green); background: #193937; }
+.brain-state.rejected, .brain-state.rolled_back { color: #ffbfc6; background: #382632; }
+.brain-rule p, .brain-note p { margin-top: 5px; color: var(--muted); }
+.brain-rule .brain-progress { margin-top: 4px; color: #b8cff9; }
+.brain-rule dl { gap: 8px; align-items: end; }
+.brain-rule dd { font-size: 15px; }
+.brain-note { padding: 12px 15px; color: var(--muted); }
+.brain-note + .brain-note, .brain-rule + details { border-block-start: 1px solid var(--line); }
+.brain-note strong { color: #dde8fd; }
+.brain summary { font-size: 13px; }
+.brain details .table-scroll { margin-block-start: 10px; }
+.brain table td { font-variant-numeric: tabular-nums; }
+.brain table td details p { max-width: 32ch; min-width: 17ch; white-space: normal; overflow-wrap: anywhere; }
+.brain table tr:last-child td { border-block-end: 0; }
+.brain-history { margin-block-start: 8px; }
+.brain-history .panel-heading { background: #221f21; color: #f0ce9f; }
+.brain-history .panel-heading h2 svg { color: inherit; }
+.historical-study .brain-summary { align-items: center; padding-block: 8px; }
+.historical-study .brain-summary label { display: flex; align-items: center; gap: 8px; }
+.historical-study .brain-summary span { font-size: 12px; }
+.historical-study .table-scroll { max-height: 20rem; }
+.historical-study thead th { position: sticky; inset-block-start: 0; background: var(--panel); }
+.historical-study tbody th { color: inherit; font-weight: 500; }
+.historical-study tbody tr:hover { background: #1a2435; }
+.daily-pnl .panel-heading label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.daily-pnl .brain-metrics { border-block-end: 1px solid var(--line); }
+.daily-pnl .table-scroll { max-height: 24rem; }
+.daily-pnl .table-scroll thead th { z-index: 1; }
+.daily-pnl tbody th, .daily-pnl thead th:first-child { position: sticky; inset-inline-start: 0; background: var(--panel); }
+.daily-pnl .table-scroll thead th:first-child { z-index: 2; }
+.daily-pnl td:nth-child(2), .daily-pnl td:nth-child(3) { font-weight: 600; }
+.daily-pnl td small, .daily-pnl th small { font-weight: 400; }
+.daily-pnl .brain-note { border-block-start: 1px solid var(--line); }
+.daily-pnl th button { margin-inline-start: .6rem; padding: .2rem .45rem; font-size: .8rem; }
+.day-breakdown { display: grid; gap: .35rem; padding: .5rem; text-align: start; white-space: normal; }
+.day-breakdown > div:nth-child(3) { color: var(--muted); margin-block-start: .35rem; }
+.brain-daily label, .daily-changes, .daily-finding, .daily-forward {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.daily-changes, .daily-section { padding: 11px 15px; }
+.daily-finding { flex-basis: 100%; margin-block-end: 5px; }
+.daily-changes ul, .daily-changes p { flex-basis: 100%; color: #c9d6ea; }
+.daily-changes ul { list-style: disc; padding-inline-start: 18px; }
+.daily-changes li::marker { color: var(--blue); }
+.daily-changes li + li { margin-block-start: 4px; }
+.daily-section { border-block-start: 1px solid var(--line); }
+.daily-section > summary { font-weight: 600; }
+.daily-section > summary span {
+  display: inline-block;
+  margin-inline-start: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.daily-section > p, .daily-forward { margin-block-start: 8px; }
+.daily-section p { color: var(--muted); }
+.daily-section .daily-text { white-space: normal; min-width: 23ch; overflow-wrap: anywhere; }
+.daily-section .daily-text:first-child { max-width: 36ch; }
+.daily-section td { vertical-align: top; }
+.daily-section td small { margin-block-start: 3px; }
+.daily-section td summary { font-size: 12px; margin-block-start: 5px; }
+.daily-forward { background: #151f30; border-radius: 6px; padding: 9px 12px; }
+@media (max-width: 900px) {
+  .brain-rule { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .brain-metrics, .brain-rule dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brain-metrics > div:nth-child(even) { border-inline-end: 0; }
+  .brain-metrics > div:nth-child(n+3) { border-block-start: 1px solid var(--line); }
+  .brain-metrics dd { font-size: 17px; }
+}

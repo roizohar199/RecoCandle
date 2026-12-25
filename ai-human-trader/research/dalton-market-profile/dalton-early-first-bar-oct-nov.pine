@@ -1,0 +1,51 @@
+//@version=6
+strategy("Dalton early rejection eligibility audit",overlay=true)
+if barstate.isfirst and timeframe.in_seconds()!=15
+    runtime.error("Use 15S")
+string ny="America/New_York"
+int day=year(time,ny)*10000+month(time,ny)*100+dayofmonth(time,ny)
+int nowMinute=hour(time_close,ny)*60+minute(time_close,ny)
+bool cash=not na(time(timeframe.period,"0930-1600:23456",ny)) and (day!=20261127 or hour(time,ny)*60+minute(time,ny)<780)
+int d=switch day
+    20261030 => 0
+    20261102 => 1
+    20261103 => 2
+    20261127 => 3
+    20261130 => 4
+    => -1
+float lower=switch d
+    0 => 117929*syminfo.mintick
+    1 => 113784*syminfo.mintick
+    2 => 112407*syminfo.mintick
+    3 => 100136*syminfo.mintick
+    4 => 105418*syminfo.mintick
+    => na
+float upper=switch d
+    0 => 118490*syminfo.mintick
+    1 => 115433*syminfo.mintick
+    2 => 114765*syminfo.mintick
+    3 => 103415*syminfo.mintick
+    4 => 106950*syminfo.mintick
+    => na
+float tick=syminfo.mintick
+int midnight=timestamp(ny,year(time,ny),month(time,ny),dayofmonth(time,ny),0,0)
+var string out=""
+var int n=0
+if d>=0 and cash and barstate.isconfirmed and close>=lower and close<=upper and nowMinute<(day==20261127?780:960)
+    for dir=-1 to 1 by 2
+        float level=dir==1?lower:upper
+        int hit=na
+        for k=1 to 2
+            if cash[k] and day[k]==day and time-time[k]==k*15000 and (dir==1?low[k]<=level-tick:high[k]>=level+tick)
+                hit:=k
+                break
+        bool outsidePair=false
+        if not na(hit)
+            for k=hit to 2
+                if cash[k+1] and day[k+1]==day and time-time[k+1]==(k+1)*15000 and (close[k]-level)*dir<=-tick and (close[k+1]-level)*dir<=-tick
+                    outsidePair:=true
+        if not na(hit) and not outsidePair and (close-level)*dir>=tick
+            n+=1
+            out+=str.tostring(d)+":"+str.tostring(int((time_close-midnight)/15000))+(dir==1?"B":"S")+str.tostring(hit)+";"
+if barstate.islastconfirmedhistory
+    runtime.error("DALTON_FIRST_BAR "+str.tostring(n)+" "+out)

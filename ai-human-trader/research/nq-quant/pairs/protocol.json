@@ -1,0 +1,14 @@
+{
+  "id": "nq-pairs-v1",
+  "training": "Archived NinjaTrader model decisions 2026-12-14 through 2026-12-21. No selection on Dec 22-24.",
+  "diagnostic_holdout": ["2026-12-22","2026-12-23","2026-12-24"],
+  "limitations": "Dates previously examined for other hypotheses. Never present as new prospective results. Refit a separate telemetry version after evaluation.",
+  "features": ["atr","rv","expansion","efficiency","body","wick_ratio","break_strength","rel_volume"],
+  "estimator": "Closed bars only, StandardScaler then L2 logistic regression C=0.1, complete cases. Unsupported outcomes have no training mass. Groups with few timeouts remain diagnostic.",
+  "minimum": {"trades":30,"tp":8,"sl":8,"sessions":3},
+  "decision": "P(TP) >= 0.51 and train class mean based EV > 0. Insufficient history or unavailable inputs leave the current bot unchanged.",
+  "comparators": ["Baseline","pooled","setup","pair"],
+  "execution": "Inherited from ../protocol.json, shared paths per scenario, 1 contract 30/30. Stress 2 ticks and fees x1.5.",
+  "tv": "Separate only. No combination with actual decisions. Technical 1s OHLCV proxies, chronological 60/20/20, expanding folds 60/70/80/90%. Frozen cutoff, one open position.",
+  "deployment": "Measure every directional NQ decision, never originate entries. Only exact signed-off (artifact SHA256, setup, side) triples may filter. No such approvals at v1. Need at least 20 new days and 100 executed trades per group, stable calibration, no deterioration in count or DD, positive net and EV after costs and stress, and positive lower 95% paired daily CI and Holm p<0.05. Never auto-publish."
+}

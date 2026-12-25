@@ -1,0 +1,71 @@
+//@version=6
+strategy("RecoCandle SIR 1m | confirmation 15s | NQ 30/30", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1, use_bar_magnifier=false)
+if timeframe.in_seconds() != 15
+    runtime.error("Use a 15-second chart. The structure is calculated on 1-minute candles.")
+sir(bool shortSide) =>
+    int latest = na
+    int earlier = na
+    int protected = na
+    int validBars = 1
+    for k = 1 to 23
+        if not na(time[k]) and time[k - 1] - time[k] == 60000
+            validBars += 1
+        else
+            break
+    if validBars >= 6
+        for k = 1 to validBars - 2
+            bool pivot = shortSide ? high[k] > math.max(high[k+1], high[k-1]) : low[k] < math.min(low[k+1], low[k-1])
+            if pivot
+                if na(latest)
+                    latest := k
+                else
+                    earlier := k
+                    break
+    if not na(earlier) and (shortSide ? high[latest] > high[earlier] : low[latest] < low[earlier]) and earlier > latest + 1
+        for k = latest + 1 to earlier - 1
+            bool pivot = shortSide ? low[k] < math.min(low[k+1], low[k-1]) : high[k] > math.max(high[k+1], high[k-1])
+            if pivot
+                protected := k
+                break
+    float zoneLow = na
+    float zoneHigh = na
+    float anchor = na
+    int formation = na
+    if not na(protected)
+        anchor := shortSide ? high[latest] : low[latest]
+        for k = latest - 1 to 0
+            bool broken = shortSide ? close[k] <= low[protected] - syminfo.mintick : close[k] >= high[protected] + syminfo.mintick
+            if broken
+                float endpoint = shortSide ? low[k] : high[k]
+                bool intact = true
+                for j = 0 to k
+                    endpoint := shortSide ? math.min(endpoint, low[j]) : math.max(endpoint, high[j])
+                    intact := intact and (shortSide ? high[j] < anchor : low[j] > anchor)
+                if intact
+                    float a = endpoint + 0.70 * (anchor - endpoint)
+                    float b = endpoint + 0.80 * (anchor - endpoint)
+                    zoneLow := math.min(a,b)
+                    zoneHigh := math.max(a,b)
+                    formation := time[k]
+                break
+    [zoneLow[1], zoneHigh[1], anchor[1], formation[1], time_close[1]]
+[slo, shi, sa, sf, st] = request.security(syminfo.tickerid, "1", sir(true), lookahead=barmerge.lookahead_on)
+[blo, bhi, ba, bf, bt] = request.security(syminfo.tickerid, "1", sir(false), lookahead=barmerge.lookahead_on)
+bool cash = not na(time("", "0930-1600:23456", "America/New_York"))
+bool shortSignal = not na(sf) and time >= st and time - st < 60000 and close >= slo and close <= shi and close < open and high < sa and time - time[1] == 15000 and close <= low[1] - syminfo.mintick
+bool longSignal = not na(bf) and time >= bt and time - bt < 60000 and close >= blo and close <= bhi and close > open and low > ba
+var int lastShort = na
+var int lastLong = na
+var int attemptedMinute = na
+int minuteKey = int(time_close / 60000)
+if barstate.isconfirmed and cash and strategy.position_size == 0 and (na(attemptedMinute) or attemptedMinute != minuteKey) and shortSignal != longSignal
+    if shortSignal and (na(lastShort) or lastShort != sf)
+        lastShort := sf
+        attemptedMinute := minuteKey
+        strategy.entry("SIR Short", strategy.short)
+        strategy.exit("Short 30/30", "SIR Short", profit=30, loss=30, comment_profit="TP", comment_loss="SL")
+    if longSignal and (na(lastLong) or lastLong != bf)
+        lastLong := bf
+        attemptedMinute := minuteKey
+        strategy.entry("SIR Long", strategy.long)
+        strategy.exit("Long 30/30", "SIR Long", profit=30, loss=30, comment_profit="TP", comment_loss="SL")

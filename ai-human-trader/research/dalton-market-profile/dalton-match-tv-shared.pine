@@ -1,0 +1,231 @@
+//@version=6
+strategy("Dalton NQ - 15s RTH replay", overlay=true, initial_capital=1000000,
+  pyramiding=0, default_qty_type=strategy.fixed, default_qty_value=1,
+  currency=currency.USD, commission_type=strategy.commission.cash_per_contract,
+  commission_value=1.55, slippage=1, margin_long=0, margin_short=0,
+  process_orders_on_close=false, use_bar_magnifier=true)
+
+bool acceptance = false
+if barstate.isfirst and (not chart.is_standard or timeframe.in_seconds() != 15 or syminfo.root != "NQ")
+    runtime.error("Use standard NQ 15-second candles")
+
+var map<int, float> distribution = map.new<int, float>()
+var float sessionVolume = 0.0
+var int rowLow = na
+var int rowHigh = na
+var int count = 0
+var int profileDay = na
+var int valueLow = na
+var int valueHigh = na
+var float barAbove = na
+var float barBelow = na
+var float barFootprintVolume = na
+var int attempted = na
+var int lastEntryMinute = na
+var int longStops = 0
+var int shortStops = 0
+var int lastLongStop = na
+var int lastShortStop = na
+string ny = "America/New_York"
+bool cash = not na(time(timeframe.period, "0930-1600:23456", ny))
+int minuteOfDay = hour(time, ny) * 60 + minute(time, ny)
+int day = year(time, ny) * 10000 + month(time, ny) * 100 + dayofmonth(time, ny)
+float tick = syminfo.mintick
+footprint fp = request.footprint(1, 70)
+
+rankedArea(map<int,float> weights, int lowest, int highest, float total) =>
+    int poc = lowest
+    float maximum = -1.0
+    for rung in map.keys(weights)
+        float weight = weights.get(rung)
+        if weight > maximum or (weight == maximum and (math.abs(2*rung-lowest-highest) < math.abs(2*poc-lowest-highest) or (math.abs(2*rung-lowest-highest) == math.abs(2*poc-lowest-highest) and rung < poc)))
+            maximum := weight
+            poc := rung
+    int a = poc
+    int b = poc
+    float sum = maximum
+    while sum * 10 < total * 7 and (a > lowest or b < highest)
+        float left = a > lowest ? nz(weights.get(a-1)) : -1
+        float right = b < highest ? nz(weights.get(b+1)) : -1
+        if left >= right
+            a -= 1
+            sum += left
+        else
+            b += 1
+            sum += right
+    [a, b]
+
+if cash and barstate.isconfirmed
+    if na(profileDay) or day != profileDay
+        bool complete = count == 1560 and sessionVolume > 0 and not na(rowLow)
+        valueLow := na
+        valueHigh := na
+        if complete
+            [a,b] = rankedArea(distribution,rowLow,rowHigh,sessionVolume)
+            valueLow := a
+            valueHigh := b
+        distribution.clear()
+        count := 0
+        rowLow := na
+        rowHigh := na
+        sessionVolume := 0.0
+        profileDay := day
+        attempted := na
+    barAbove := na
+    barBelow := na
+    barFootprintVolume := na
+    if not na(fp)
+        array<volume_row> rows = fp.rows()
+        if array.size(rows) > 0
+            float above = 0.0
+            float below = 0.0
+            float mass = 0.0
+            for vr in rows
+                int rung = int(math.round(vr.down_price() / tick))
+                float amount = vr.total_volume()
+                if amount > 0
+                    distribution.put(rung,nz(distribution.get(rung))+amount)
+                    rowLow := na(rowLow) ? rung : math.min(rowLow,rung)
+                    rowHigh := na(rowHigh) ? rung : math.max(rowHigh,rung)
+                    mass += amount
+                    above += not na(valueHigh) and rung > valueHigh ? amount : 0.0
+                    below += not na(valueLow) and rung < valueLow ? amount : 0.0
+            if mass > 0
+                count += 1
+                sessionVolume += mass
+                barAbove := above
+                barBelow := below
+                barFootprintVolume := mass
+
+ntLow(int d) =>
+    switch d
+        20261104 => 113177
+        20261105 => 114232
+        20261106 => 107315
+        20261109 => 108454
+        20261110 => 111195
+        20261111 => 110467
+        20261112 => 113479
+        20261113 => 112851
+        20261116 => 110858
+        20261117 => 109450
+        20261118 => 107021
+        20261119 => 108348
+        20261120 => 106332
+        20261123 => 101978
+        20261124 => 106885
+        20261125 => 104524
+        20261201 => 107888
+        20261202 => 108833
+        20261203 => 109465
+        20261204 => 109983
+        20261210 => 106680
+        20261211 => 103880
+        20261215 => 104947
+        20261216 => 104754
+        20261217 => 104283
+        => na
+ntHigh(int d) =>
+    switch d
+        20261104 => 113544
+        20261105 => 115167
+        20261106 => 109445
+        20261109 => 109225
+        20261110 => 112383
+        20261111 => 111463
+        20261112 => 114783
+        20261113 => 113967
+        20261116 => 112088
+        20261117 => 110662
+        20261118 => 108434
+        20261119 => 109125
+        20261120 => 109172
+        20261123 => 105465
+        20261124 => 107644
+        20261125 => 105468
+        20261201 => 108556
+        20261202 => 110105
+        20261203 => 110140
+        20261204 => 111051
+        20261210 => 107650
+        20261211 => 106284
+        20261215 => 107298
+        20261216 => 105501
+        20261217 => 105673
+        => na
+bool common = not na(ntLow(day))
+float vah = ntHigh(day) * tick
+float val = ntLow(day) * tick
+bool continuous = time-time[3] == 45000 and day == day[3] and cash[3]
+bool hasValue = not na(vah) and not na(val)
+float prevHigh = ta.highest(high[1],3)
+float prevLow = ta.lowest(low[1],3)
+inside(float p) =>
+    p >= val and p <= vah
+excursion(bool upper) =>
+    int hit = na
+    for offset = 2 to 4
+        if cash[offset] and day[offset] == day and time-time[offset] == offset*15000
+            if upper ? high[offset] >= vah + tick : low[offset] <= val - tick
+                hit := offset
+                break
+    hit
+
+acceptedEarlier(int hit, bool upper) =>
+    bool found = false
+    if not na(hit) and hit < 4
+        for offset = hit to 3
+            if upper ? close[offset] >= vah + tick and close[offset+1] >= vah + tick : close[offset] <= val - tick and close[offset+1] <= val - tick
+                found := true
+    found
+
+if ta.change(strategy.closedtrades) > 0
+    int closed = strategy.closedtrades-1
+    string side = strategy.closedtrades.entry_id(closed)
+    bool stopped = strategy.closedtrades.exit_comment(closed) == "SL"
+    if side == "Long"
+        longStops := stopped ? longStops + 1 : 0
+        if stopped
+            lastLongStop := strategy.closedtrades.exit_time(closed)
+    else
+        shortStops := stopped ? shortStops + 1 : 0
+        if stopped
+            lastShortStop := strategy.closedtrades.exit_time(closed)
+
+if cash and barstate.isconfirmed and continuous and hasValue and common and minuteOfDay < 959
+    float twoVolume = barFootprintVolume+barFootprintVolume[1]
+    bool breakUp = close >= prevHigh+tick and close-prevHigh <= 4.0
+    bool breakDown = close <= prevLow-tick and prevLow-close <= 4.0
+    bool acceptUp = inside(close[2]) and close[1] >= vah+tick and close >= vah+tick and
+      (barAbove+barAbove[1])*5 >= twoVolume*3 and breakUp and close-vah <= 8*tick
+    bool acceptDown = inside(close[2]) and close[1] <= val-tick and close <= val-tick and
+      (barBelow+barBelow[1])*5 >= twoVolume*3 and breakDown and val-close <= 8*tick
+    int lowSweep = excursion(false)
+    int highSweep = excursion(true)
+    bool rejectUp = not na(lowSweep) and not acceptedEarlier(lowSweep,false) and inside(close[1]) and inside(close) and
+      close[1] >= val+tick and close >= val+tick and close-val <= 8*tick
+    bool rejectDown = not na(highSweep) and not acceptedEarlier(highSweep,true) and inside(close[1]) and inside(close) and
+      close[1] <= vah-tick and close <= vah-tick and vah-close <= 8*tick and close <= low[1]-tick
+    bool buy = acceptance ? acceptUp : rejectUp
+    bool sell = acceptance ? acceptDown : rejectDown
+    int formation = acceptance ? time[1] : buy ? time[lowSweep] : sell ? time[highSweep] : na
+    bool retryLong = longStops < 2 or na(lastLongStop) or time_close-lastLongStop > 60000 or breakUp and time_close > lastLongStop
+    bool retryShort = shortStops < 2 or na(lastShortStop) or time_close-lastShortStop > 60000 or breakDown and time_close > lastShortStop
+    int orderMinute = int(math.floor(time_close/60000))
+    if strategy.position_size == 0 and buy != sell and (na(attempted) or attempted != formation) and (na(lastEntryMinute) or lastEntryMinute < orderMinute) and (buy ? retryLong : retryShort)
+        attempted := formation
+        lastEntryMinute := orderMinute
+        string eventLog = str.tostring(time_close) + "|" + str.tostring(formation) + "|" + str.tostring(buy ? val : vah)
+        if buy
+            strategy.entry("Long",strategy.long,comment=eventLog,disable_alert=true)
+            strategy.exit("Long bracket","Long",profit=30,loss=30,comment_profit="TP",comment_loss="SL",disable_alert=true)
+        else
+            strategy.entry("Short",strategy.short,comment=eventLog,disable_alert=true)
+            strategy.exit("Short bracket","Short",profit=30,loss=30,comment_profit="TP",comment_loss="SL",disable_alert=true)
+
+if cash and minuteOfDay == 959 and second(time, ny) == 45 and barstate.isconfirmed
+    strategy.cancel_all()
+    strategy.close_all(comment="RTH",immediately=true,disable_alert=true)
+
+plot(val,"Prior VAL")
+plot(vah,"Prior VAH")

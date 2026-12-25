@@ -1,0 +1,23 @@
+{
+ "version":"nq-quant-v1", "enabled": false, "mode": "offline", "seed":421,
+ "instrument":"NQ 03-27", "expiry":"2027-03", "quantity":1, "tick":0.25,"tick_usd":5, "bracket_ticks":30,
+ "inputs":"eligible archived baseline decisions in continuous mode; fixed chart order via current simulator gates",
+ "sessions":["2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23","2026-12-24"],
+ "timezone":"America/New_York", "early_close":{"2026-12-24":"13:15"},
+ "split":{"train":4,"calibration":1,"validation":1,"test":3},
+ "rolling_validation_indices":[4,5],"initial_train_min_days":2, "purge_and_embargo_seconds":300,
+ "frozen_before_label_replay":true, "thresholds":[0.51,0.53,0.55,0.57,0.60,0.62,0.65,0.70],
+ "policy":"Unconditional P(TP) >= threshold and EV > 0. Select maximum validation portfolio net subject to >= 30% baseline trade retention and >= 5 trades. Tie: lower threshold. If none qualify keep 0.51 diagnostic only. Wilson uses exact legacy rule alone.",
+ "retention":0.3,"minimum":5, "slips":[1,2,0], "dispatch_ms":1000, "ttl_seconds":8, "max_gap_seconds":4,
+ "fee_usd":{"exchange_nfa":2.78,"clearing":0.38,"broker":1.98}, "fee_source":"https://ninjatrader.com/pricing/commissions/", "legacy_fee_usd":3.10, "stress_fee_usd":7.71,
+ "liquidate_seconds_before_close":5, "max_concurrent_positions":1,
+ "deployment":"off. Never auto-promote. Require >=20 independent new days, >=100 trades, no count or DD deterioration, positive net & EV under stress, calibrated, paired CI above 0 and adjusted p<0.05. Archived test already used for other hypotheses.",
+ "feature_groups":{
+   "price":["ret_15s","ret_1m","ret_5m","body","wick_ratio","slope","accel","efficiency","high_dist","low_dist"],
+   "vol":["atr","rv","rv_5","vol_ratio","compression","expansion"],
+   "flow":["rel_volume","volume_accel","trade_intensity","tick_rate","imbalance_15s","cvd","spread","unclassified"],
+   "vwap":["vwap_dist","vwap_slope","vwap_z","vwap_reject","vwap_cross"],
+   "context":["weekday","session_minute","hour_sin","hour_cos","rth","or_high_dist","or_low_dist","prev_high_dist","prev_low_dist"],
+   "structure":["break_strength","level_dist","retest_dist","sweep","mss","fvg","side_move","room","snapshot_age"]
+ }
+}

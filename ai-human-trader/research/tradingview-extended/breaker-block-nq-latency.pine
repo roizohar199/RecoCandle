@@ -1,0 +1,94 @@
+//@version=6
+strategy("RecoCandle Breaker Block 15m | retest 15s | latency in 1s bars", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1)
+if timeframe.in_seconds() != 1
+    runtime.error("Choose 1 second. The breaker structure uses closed 15-minute candles.")
+[hOpen, hHigh, hLow, hClose, hTime, hEnd] = request.security(syminfo.tickerid, "15", [open[1],high[1],low[1],close[1],time[1],time_close[1]], lookahead=barmerge.lookahead_on)
+[triggerHigh, triggerLow, triggerClose, triggerOpenTime, triggerEnd] = request.security(syminfo.tickerid, "15S", [high[1],low[1],close[1],time[1],time_close[1]], lookahead=barmerge.lookahead_on)
+int latency = input.int(1, "Delay rounded up to seconds", minval=1, maxval=3)
+var array<float> opens = array.new_float()
+var array<float> highs = array.new_float()
+var array<float> lows = array.new_float()
+var array<float> closes = array.new_float()
+var array<int> stamps = array.new_int()
+if not na(hTime) and (stamps.size() == 0 or hTime != stamps.get(0))
+    if stamps.size() > 0 and hTime - stamps.get(0) != 900000
+        opens.clear()
+        highs.clear()
+        lows.clear()
+        closes.clear()
+        stamps.clear()
+    opens.unshift(hOpen)
+    highs.unshift(hHigh)
+    lows.unshift(hLow)
+    closes.unshift(hClose)
+    stamps.unshift(hTime)
+    if stamps.size() > 25
+        opens.pop()
+        highs.pop()
+        lows.pop()
+        closes.pop()
+        stamps.pop()
+
+findBreaker(bool shortSide) =>
+    int found = na
+    float zoneLow = na
+    float zoneHigh = na
+    int skip = hEnd > triggerOpenTime ? 1 : 0
+    int eligibleEnd = hEnd - skip * 900000
+    if stamps.size() >= 6 + skip and triggerOpenTime >= eligibleEnd and triggerOpenTime - eligibleEnd < 900000
+        for i = 2 + skip to math.min(stamps.size() - 1, 23 + skip)
+            float lo = lows.get(i)
+            float hi = highs.get(i)
+            float body = closes.get(i) - opens.get(i)
+            float impulse = closes.get(i-1) - opens.get(i-1)
+            bool zones = shortSide ? body < 0 and closes.get(i-1) >= hi + syminfo.mintick : body > 0 and closes.get(i-1) <= lo - syminfo.mintick
+            if zones and (shortSide ? impulse : -impulse) >= math.max(4 * syminfo.mintick, math.abs(body))
+                for j = i - 2 to skip
+                    bool flipped = shortSide ? closes.get(j) <= lo - syminfo.mintick : closes.get(j) >= hi + syminfo.mintick
+                    if flipped
+                        bool holds = true
+                        if j > skip
+                            for p = skip to j - 1
+                                holds := holds and (shortSide ? closes.get(p) < hi : closes.get(p) > lo)
+                        bool retest = shortSide ? triggerHigh >= lo and triggerHigh < hi and triggerClose <= lo - syminfo.mintick : triggerLow > lo and triggerLow <= hi and triggerClose >= hi + syminfo.mintick
+                        if holds and retest
+                            found := stamps.get(i)
+                            zoneLow := lo
+                            zoneHigh := hi
+                        break
+            if not na(found)
+                break
+    [found, zoneLow, zoneHigh]
+
+bool cash = not na(time("", "0930-1600:23456", "America/New_York"))
+var int lastShort = na
+var int lastLong = na
+var int lastMinute = na
+var int handled = na
+var float sinceHigh = na
+var float sinceLow = na
+if not na(triggerEnd)
+    if na(triggerEnd[1]) or triggerEnd != triggerEnd[1]
+        sinceHigh := high
+        sinceLow := low
+    else
+        sinceHigh := math.max(high, sinceHigh)
+        sinceLow := math.min(low, sinceLow)
+int minuteKey = int(time_close / 60000)
+int age = time_close - triggerEnd
+if barstate.isconfirmed and cash and strategy.position_size == 0 and age >= latency * 1000 and age < 8000 and (na(handled) or handled != triggerEnd) and (na(lastMinute) or lastMinute != minuteKey)
+    handled := triggerEnd
+    [sf, sl, sh] = findBreaker(true)
+    [lf, ll, lh] = findBreaker(false)
+    bool shortSignal = not na(sf) and sinceHigh < sh and close >= sl - 8 * syminfo.mintick
+    bool longSignal = not na(lf) and sinceLow > ll and close <= lh + 8 * syminfo.mintick
+    if shortSignal and not longSignal and (na(lastShort) or sf > lastShort)
+        lastShort := sf
+        lastMinute := minuteKey
+        strategy.entry("Breaker Short", strategy.short)
+        strategy.exit("Short 30/30", "Breaker Short", profit=30, loss=30, comment_profit="TP", comment_loss="SL")
+    if longSignal and not shortSignal and (na(lastLong) or lf > lastLong)
+        lastLong := lf
+        lastMinute := minuteKey
+        strategy.entry("Breaker Long", strategy.long)
+        strategy.exit("Long 30/30", "Breaker Long", profit=30, loss=30, comment_profit="TP", comment_loss="SL")

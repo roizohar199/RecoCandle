@@ -1,0 +1,72 @@
+//@version=6
+strategy("RecoCandle Breaker Block 15m | retest 15s | NQ 30/30", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1)
+if timeframe.in_seconds() != 15
+    runtime.error("Choose 15 seconds. The breaker structure uses closed 15-minute candles.")
+[hOpen, hHigh, hLow, hClose, hTime, hEnd] = request.security(syminfo.tickerid, "15", [open[1],high[1],low[1],close[1],time[1],time_close[1]], lookahead=barmerge.lookahead_on)
+var array<float> opens = array.new_float()
+var array<float> highs = array.new_float()
+var array<float> lows = array.new_float()
+var array<float> closes = array.new_float()
+var array<int> stamps = array.new_int()
+if not na(hTime) and (stamps.size() == 0 or hTime != stamps.get(0))
+    if stamps.size() > 0 and hTime - stamps.get(0) != 900000
+        opens.clear()
+        highs.clear()
+        lows.clear()
+        closes.clear()
+        stamps.clear()
+    opens.unshift(hOpen)
+    highs.unshift(hHigh)
+    lows.unshift(hLow)
+    closes.unshift(hClose)
+    stamps.unshift(hTime)
+    if stamps.size() > 24
+        opens.pop()
+        highs.pop()
+        lows.pop()
+        closes.pop()
+        stamps.pop()
+
+findBreaker(bool shortSide) =>
+    int found = na
+    if stamps.size() >= 6 and time >= hEnd and time - hEnd < 900000
+        for i = 2 to stamps.size() - 1
+            float lo = lows.get(i)
+            float hi = highs.get(i)
+            float body = closes.get(i) - opens.get(i)
+            float impulse = closes.get(i-1) - opens.get(i-1)
+            bool zones = shortSide ? body < 0 and closes.get(i-1) >= hi + syminfo.mintick : body > 0 and closes.get(i-1) <= lo - syminfo.mintick
+            if zones and (shortSide ? impulse : -impulse) >= math.max(4 * syminfo.mintick, math.abs(body))
+                for j = i - 2 to 0
+                    bool flipped = shortSide ? closes.get(j) <= lo - syminfo.mintick : closes.get(j) >= hi + syminfo.mintick
+                    if flipped
+                        bool holds = true
+                        if j > 0
+                            for p = 0 to j - 1
+                                holds := holds and (shortSide ? closes.get(p) < hi : closes.get(p) > lo)
+                        bool retest = shortSide ? high >= lo and high < hi and close <= lo - syminfo.mintick : low > lo and low <= hi and close >= hi + syminfo.mintick
+                        if holds and retest and close >= lo - 8 * syminfo.mintick and close <= hi + 8 * syminfo.mintick
+                            found := stamps.get(i)
+                        break
+            if not na(found)
+                break
+    found
+
+bool cash = not na(time("", "0930-1600:23456", "America/New_York"))
+var int lastShort = na
+var int lastLong = na
+var int lastMinute = na
+int minuteKey = int(time_close / 60000)
+if barstate.isconfirmed and cash and strategy.position_size == 0 and (na(lastMinute) or lastMinute != minuteKey)
+    int sf = findBreaker(true)
+    int lf = findBreaker(false)
+    if not na(sf) and na(lf) and (na(lastShort) or sf > lastShort)
+        lastShort := sf
+        lastMinute := minuteKey
+        strategy.entry("Breaker Short", strategy.short)
+        strategy.exit("Short 30/30", "Breaker Short", profit=30, loss=30, comment_profit="TP", comment_loss="SL")
+    if not na(lf) and na(sf) and (na(lastLong) or lf > lastLong)
+        lastLong := lf
+        lastMinute := minuteKey
+        strategy.entry("Breaker Long", strategy.long)
+        strategy.exit("Long 30/30", "Breaker Long", profit=30, loss=30, comment_profit="TP", comment_loss="SL")

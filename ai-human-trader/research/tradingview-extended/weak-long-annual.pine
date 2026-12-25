@@ -1,0 +1,35 @@
+//@version=6
+strategy("NQ weak breakout long | paired annual replay", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=0, margin_long=0, margin_short=0, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1)
+bool waitForConfirmation = false
+if timeframe.in_seconds() != 1
+    runtime.error("Use 1-second bars.")
+[o, c, h2, h3, h4, l2, l3, l4, t1, t4] = request.security(syminfo.tickerid, "15S", [open[1], close[1], high[2], high[3], high[4], low[2], low[3], low[4], time_close[1], time_close[4]], lookahead=barmerge.lookahead_on)
+float level = math.max(h2, h3, h4)
+float r2 = h2-l2
+float r3 = h3-l3
+float r4 = h4-l4
+float normal = math.max(syminfo.mintick, r2+r3+r4-math.max(r2,r3,r4)-math.min(r2,r3,r4))
+bool weakBreak = t1-t4 == 45000 and c >= level+syminfo.mintick and 4*(c-o) <= normal
+int nyMinute = hour(time_close, "America/New_York")*60 + minute(time_close, "America/New_York")
+bool sessionOK = nyMinute >= 570 and nyMinute < 1016
+var int nextSignal = 0
+var int armed = na
+var int submitAt = na
+var float reference = na
+if strategy.position_size > 0 and time_close >= strategy.opentrades.entry_time(0)+180000
+    strategy.close("Long", comment="TIME", immediately=true)
+if not na(armed) and time_close > armed+8000
+    armed := na
+    submitAt := na
+if sessionOK and weakBreak and time_close == t1+3000 and time_close >= nextSignal and close >= level+syminfo.mintick and close <= level+4
+    nextSignal := time_close+190000
+    armed := t1
+    reference := close
+    submitAt := waitForConfirmation ? na : time_close+1000
+if waitForConfirmation and not na(armed) and na(submitAt) and time_close > armed+3000 and time_close <= armed+7000 and close >= reference+2*syminfo.mintick
+    submitAt := time_close+1000
+if not na(armed) and not na(submitAt) and time_close >= submitAt and time_close <= armed+8000
+    strategy.entry("Long", strategy.long, comment=str.tostring(armed))
+    strategy.exit("Bracket", "Long", profit=30, loss=30, comment_profit="TP", comment_loss="SL")
+    armed := na
+    submitAt := na

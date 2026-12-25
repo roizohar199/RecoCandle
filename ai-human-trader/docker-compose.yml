@@ -1,0 +1,47 @@
+name: ai-human-trader
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aht
+      POSTGRES_DB: aht
+      POSTGRES_PASSWORD: ${AHT_POSTGRES_PASSWORD:?Set AHT_POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U aht -d aht"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  trader:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    env_file: .env
+    environment:
+      AHT_DATABASE_URL: "postgresql+asyncpg://aht:${AHT_POSTGRES_PASSWORD}@postgres:5432/aht"
+      AHT_REDIS_URL: redis://redis:6379/0
+      AHT_ORIGIN: http://127.0.0.1:8765
+    volumes:
+      - evidence:/app/var
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+volumes:
+  database:
+  evidence:

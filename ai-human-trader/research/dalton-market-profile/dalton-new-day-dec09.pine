@@ -1,0 +1,32 @@
+//@version=6
+strategy("Dalton 60-second candidate export", overlay=true)
+if barstate.isfirst and timeframe.in_seconds() != 15
+    runtime.error("Use 15S")
+string ny = "America/New_York"
+bool cash = not na(time(timeframe.period, "0930-1600:23456", ny))
+int d = year(time,ny)*10000+month(time,ny)*100+dayofmonth(time,ny)
+float tick = syminfo.mintick
+float val = 106337*tick
+float vah = 106962*tick
+int midnight = timestamp(ny,year(time,ny),month(time,ny),dayofmonth(time,ny),0,0)
+int nowMin = hour(time_close,ny)*60+minute(time_close,ny)
+var string out = ""
+var int n = 0
+if barstate.isconfirmed and cash and d==20261209 and d==d[2] and time-time[2]==30000 and nowMin<960
+    for dir = -1 to 1 by 2
+        float level = dir == 1 ? val : vah
+        bool inside = close>=val and close<=vah and close[1]>=val and close[1]<=vah
+        bool returned = (close-level)*dir>=tick and (close[1]-level)*dir>=tick
+        int hit = na
+        for offset = 2 to 3
+            if time-time[offset] == offset*15000 and cash[offset] and d==d[offset]
+                if dir==1 ? low[offset]<=val-tick : high[offset]>=vah+tick
+                    hit := offset
+                    break
+        bool priorAccepted = hit==2 and time-time[3]==45000 and cash[3] and d==d[3] and (close[2]-level)*dir<=-tick and (close[3]-level)*dir<=-tick
+        bool shortConfirmed = dir==1 or close<=low[1]-tick
+        if inside and returned and not na(hit) and not priorAccepted and shortConfirmed
+            n+=1
+            out+=str.tostring(int((time_close-midnight)/1000))+":"+(dir==1?"B":"S")+":"+str.tostring(int((time_close-time[hit])/1000))+";"
+if barstate.islastconfirmedhistory
+    runtime.error("DALTON_NEW_SIGNALS "+str.tostring(n)+" "+out)

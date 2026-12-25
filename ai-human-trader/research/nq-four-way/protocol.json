@@ -1,0 +1,19 @@
+{
+  "type": "historical_diagnostic_not_oos",
+  "days": ["2026-12-14","2026-12-15","2026-12-16","2026-12-17","2026-12-18","2026-12-21","2026-12-22","2026-12-23","2026-12-24"],
+  "reason": "All 446 eligible lab_brackets decisions, including 7 interrupted pairs. The prior comparison includes 439 closed pairs through 2026-12-24. No later signals or ticks are available.",
+  "source": "var/learning.sqlite3 decisions joined to lab_brackets by id; NinjaTrader NQ 03-27 Last.ncd",
+  "session": "New York 18:00 prior day to 17:00, 13:15 on Dec 24",
+  "quantity": 1,
+  "round_turn_usd": 3.10,
+  "entry_delay_ms": 1000,
+  "slippage_ticks": 1,
+  "max_gap_seconds": 4,
+  "decision_deadline_seconds": 8,
+  "time_exit": false,
+  "dynamic": "Use the saved predecision structural distances from learning_brackets.plan; anchor to common simulated fill.",
+  "confirmation": "weak_8s.TickConfirmation, confirmation only for weak entries, fixed 30/30",
+  "early": "replay_managed_exits.replay_exit continuation=True, delay 250ms, one adverse tick",
+  "sample": "Independent signals. Report raw counts and scores on the intersection of known paths, including confirmed skips as zero. Unknown is not a skip or zero.",
+  "bootstrap": {"seed": 20261225, "samples": 20000, "unit": "paired New York days", "method": "ratio of sums"}
+}

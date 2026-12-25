@@ -1,0 +1,29 @@
+//@version=6
+strategy("NQ SELL 1m breakout nq_99ebd5fec5e988973fad", overlay=true, currency=currency.USD, initial_capital=1000000, pyramiding=0, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.cash_per_contract, commission_value=1.55, slippage=1, use_bar_magnifier=true, margin_long=0, margin_short=0, process_orders_on_close=false)
+// Independent chart backtest. Signals on completed bars, fills on the next available tick.
+// VWAP uses chart HLC3 instead of historical trade-by-trade prices.
+// The three-minute exit rounds up to a chart bar close, including on five-minute charts.
+if barstate.isfirst and (not chart.is_standard or syminfo.root != "NQ" or timeframe.in_seconds() != 60)
+    runtime.error("Use standard CME_MINI:NQ1! candles on the 1m interval")
+bool covered = time_close - time[3] == 240000
+int minuteNY = hour(time_close, "America/New_York") * 60 + minute(time_close, "America/New_York")
+float priorHigh = ta.highest(high[1], 3)
+float priorLow = ta.lowest(low[1], 3)
+float sessionVWAP = ta.vwap(hlc3)
+bool patternOK = close < priorLow
+bool activityOK = (high - low) >= 1.5 * math.max(syminfo.mintick, ta.median(high[1] - low[1], 3))
+bool sessionOK = minuteNY >= 570 and minuteNY < 630
+int trendMs = 300000
+var int trendEnd = na
+var bool aligned = false
+if barstate.isconfirmed and time_close % trendMs == 0
+    trendEnd := time_close
+    aligned := time_close - time[9] == 2 * trendMs and close < close[5]
+bool trendOK = aligned and trendEnd == time_close - time_close % trendMs
+if barstate.isconfirmed
+    if strategy.position_size != 0
+        if time_close - strategy.opentrades.entry_time(0) >= 180000
+            strategy.close("NQ", immediately=true, disable_alert=true)
+    else if covered and sessionOK and patternOK and activityOK and trendOK
+        strategy.entry("NQ", strategy.short, qty=1, disable_alert=true)
+        strategy.exit("Bracket", from_entry="NQ", profit=30, loss=30, disable_alert=true)
